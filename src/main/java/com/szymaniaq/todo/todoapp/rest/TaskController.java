@@ -1,6 +1,7 @@
 package com.szymaniaq.todo.todoapp.rest;
 
 import com.szymaniaq.todo.todoapp.model.Task;
+import com.szymaniaq.todo.todoapp.model.TaskStatus;
 import com.szymaniaq.todo.todoapp.service.TaskService;
 import lombok.AllArgsConstructor;
 import org.springframework.http.ResponseEntity;
@@ -22,18 +23,9 @@ public class TaskController {
         return taskService.save(task);
     }
 
-    @PutMapping("/todo/{id}/complete")
-    public ResponseEntity<Task> complete(@PathVariable Long id) {
-        Task updated = taskService.completeTask(id);
-        if (updated == null) {
-            return ResponseEntity.notFound().build();
-        }
-        return ResponseEntity.ok(updated);
-    }
-
-    @PutMapping("/todo/{id}/open")
-    public ResponseEntity<Task> open(@PathVariable Long id) {
-        Task updated = taskService.openTask(id);
+    @PostMapping("/todo/{id}/status/{status}")
+    public ResponseEntity<Task> complete(@PathVariable Long id, @PathVariable TaskStatus status) {
+        Task updated = taskService.updateStatus(id, status);
         if (updated == null) {
             return ResponseEntity.notFound().build();
         }

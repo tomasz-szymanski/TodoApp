@@ -1,0 +1,16 @@
+# Docker build context exclusions
+.git
+.gitignore
+.gradle
+build
+out
+**/.idea
+**/.vscode
+**/*.iml
+
+# Logs
+**/*.log
+
+# OS files
+**/.DS_Store
+**/Thumbs.db
