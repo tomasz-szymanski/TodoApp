@@ -25,6 +25,8 @@ RUN ./gradlew bootJar -x test --no-daemon
 # Runtime stage: use a slim JRE 25 image
 FROM eclipse-temurin:25-jre
 
+LABEL name="todo-app-cointanier"
+
 # Create a non-root user with a home directory
 RUN useradd -m -r -u 1001 appuser && \
     mkdir -p /app/data && \
