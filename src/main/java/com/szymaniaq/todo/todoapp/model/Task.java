@@ -1,5 +1,7 @@
 package com.szymaniaq.todo.todoapp.model;
 
+import jakarta.validation.constraints.NotBlank;
+
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 
@@ -7,7 +9,7 @@ public record Task(
         Long id,
         LocalDate date,
         LocalDateTime deadline,
-        String name,
+        @NotBlank String name,
         String description,
         TaskStatus taskStatus
 ) {
