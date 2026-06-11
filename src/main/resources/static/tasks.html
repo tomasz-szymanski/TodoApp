@@ -234,6 +234,8 @@
     }
 
     // Task Logic
+    let taskCache = [];
+
     async function taskRequest(url, method, errorPrefix) {
       document.getElementById('error').classList.add('hidden');
       try {
@@ -264,11 +266,7 @@
     async function downloadIcs(id) {
       document.getElementById('error').classList.add('hidden');
       try {
-        const res = await fetch('/todo');
-        if (!res.ok) throw new Error(await res.text() || res.statusText);
-        const tasks = await res.json();
-        const task = tasks.find(t => t.id === id);
-
+        const task = taskCache.find(t => t.id === id);
         if (!task) throw new Error('Task not found');
 
         // Define times (default 30 min duration if no deadline, or exactly on deadline)
@@ -303,7 +301,7 @@
           `DESCRIPTION:${(task.description || 'No description provided.').replace(/\n/g, '\\n').replace(/,/g, '\\,')}`,
           'END:VEVENT',
           'END:VCALENDAR'
-        ].join('\\r\\n');
+        ].join('\r\n');
 
         // Trigger Download
         const blob = new Blob([icsContent], { type: 'text/calendar;charset=utf-8' });
@@ -327,14 +325,24 @@
       errEl.classList.remove('hidden');
     }
 
+    function escapeHtml(str) {
+      return str.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#039;');
+    }
+
     function linkify(text) {
       if (!text) return '-';
-      // Escaping user-provided text for basic safety before wrapping URLs
-      const safeText = text.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#039;');
-      const urlPattern = /(\b(https?|ftp|file):\/\/[-A-Z0-9+&@#\/%?=~_|!:,.;]*[-A-Z0-9+&@#\/%=~_|])/ig;
-      return safeText.replace(urlPattern, (url) => {
-        return `<br><a href="${url}" target="_blank" class="text-cyan-500 hover:text-cyan-400 underline decoration-cyan-500/30 underline-offset-4 transition-all hover:decoration-cyan-500 font-bold">${url}</a>`;
-      });
+      const urlPattern = /\b(https?:\/\/[-A-Z0-9+&@#/%?=~_|!:,.;]*[-A-Z0-9+&@#/%=~_|])/ig;
+      const parts = [];
+      let lastIndex = 0;
+      let match;
+      while ((match = urlPattern.exec(text)) !== null) {
+        parts.push(escapeHtml(text.slice(lastIndex, match.index)));
+        const safeUrl = encodeURI(match[1]);
+        parts.push(`<br><a href="${safeUrl}" target="_blank" rel="noopener noreferrer" class="text-cyan-500 hover:text-cyan-400 underline decoration-cyan-500/30 underline-offset-4 transition-all hover:decoration-cyan-500 font-bold">${escapeHtml(match[1])}</a>`);
+        lastIndex = match.index + match[0].length;
+      }
+      parts.push(escapeHtml(text.slice(lastIndex)));
+      return parts.join('') || '-';
     }
 
     async function loadTasks() {
@@ -349,10 +357,12 @@
         const res = await fetch('/todo');
         if (!res.ok) throw new Error(await res.text() || res.statusText);
         const data = await res.json();
+        taskCache = Array.isArray(data) ? data : [];
 
         if (!Array.isArray(data) || data.length === 0) {
           document.getElementById('emptyState').classList.remove('hidden');
         } else {
+          document.getElementById('tableWrap').classList.remove('hidden');
           data.forEach((t, i) => {
             // Determine deadline urgency
             let isUrgent = false;
@@ -367,16 +377,16 @@
                 isUrgent = true;
               }
 
-              const parts = t.deadline.split('T');
-              const time = parts[1]?.replace('Z', '') || '00:00';
-              const hm = time.split(':');
+              const dateStr = t.deadline.split('T')[0];
+              const hh = String(deadlineDate.getHours()).padStart(2, '0');
+              const mm = String(deadlineDate.getMinutes()).padStart(2, '0');
 
               if (isUrgent) {
                 formattedDeadline = `<div class="flex items-center gap-1.5 font-bold text-red-600 dark:text-red-400">
                   <svg class="w-5 h-5 animate-pulse" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z"></path></svg>
-                  ${parts[0]} <span class="text-xs text-red-500">${hm[0]}:${hm[1] || '00'}</span></div>`;
+                  ${dateStr} <span class="text-xs text-red-500">${hh}:${mm}</span></div>`;
               } else {
-                formattedDeadline = `<div class="flex items-center gap-1.5"><svg class="w-4 h-4 text-slate-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z"></path></svg>${parts[0]} <span class="text-xs text-slate-500">${hm[0]}:${hm[1] || '00'}</span></div>`;
+                formattedDeadline = `<div class="flex items-center gap-1.5"><svg class="w-4 h-4 text-slate-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z"></path></svg>${dateStr} <span class="text-xs text-slate-500">${hh}:${mm}</span></div>`;
               }
             }
 
@@ -431,11 +441,6 @@
           });
         }
 
-        if (!Array.isArray(data) || data.length === 0) {
-          document.getElementById('tableWrap').classList.add('hidden');
-        } else {
-          document.getElementById('tableWrap').classList.remove('hidden');
-        }
       } catch (err) {
         showError('Failed to load: ' + err.message);
       } finally {

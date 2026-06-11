@@ -1,0 +1,266 @@
+#!/usr/bin/env python3
+"""
+generate_project_map.py
+Scans a Java project and generates PROJECT_MAP.md with:
+- Package structure
+- Class/interface/enum inventory
+- Import-based dependency map per class
+- Copilot custom instruction snippet
+
+Usage:
+    python generate_project_map.py [path/to/java/project]
+    Default path is current directory.
+"""
+
+import os
+import re
+import sys
+from collections import defaultdict
+from datetime import datetime
+
+# ── Config ────────────────────────────────────────────────────────────────────
+SRC_ROOTS = ["src/main/java", "src/java", "src", "."]   # tried in order
+EXCLUDE_DIRS = {".git", ".idea", "target", "build", "out", ".gradle", "node_modules"}
+OUTPUT_FILE = ".github/PROJECT_MAP.md"
+
+# ── Helpers ───────────────────────────────────────────────────────────────────
+
+def find_src_root(project_root):
+    for candidate in SRC_ROOTS:
+        path = os.path.join(project_root, candidate)
+        if os.path.isdir(path):
+            # Check it actually contains .java files
+            for _, _, files in os.walk(path):
+                if any(f.endswith(".java") for f in files):
+                    return path
+    return project_root
+
+
+def collect_java_files(src_root):
+    java_files = []
+    for dirpath, dirnames, files in os.walk(src_root):
+        dirnames[:] = [d for d in dirnames if d not in EXCLUDE_DIRS]
+        for f in files:
+            if f.endswith(".java"):
+                java_files.append(os.path.join(dirpath, f))
+    return sorted(java_files)
+
+
+def parse_java_file(filepath):
+    with open(filepath, encoding="utf-8", errors="replace") as fh:
+        source = fh.read()
+
+    info = {
+        "filepath": filepath,
+        "package": "",
+        "kind": "class",          # class | interface | enum | record | annotation
+        "name": "",
+        "extends": [],
+        "implements": [],
+        "imports": [],
+        "internal_refs": [],      # types referenced in field/method signatures
+    }
+
+    # Package
+    pkg_match = re.search(r'^\s*package\s+([\w.]+)\s*;', source, re.MULTILINE)
+    if pkg_match:
+        info["package"] = pkg_match.group(1)
+
+    # Imports
+    info["imports"] = re.findall(r'^\s*import\s+(?:static\s+)?([\w.]+(?:\.\*)?)\s*;',
+                                 source, re.MULTILINE)
+
+    # Kind + name
+    kind_match = re.search(
+        r'\b(class|interface|enum|record|@interface)\s+(\w+)',
+        source
+    )
+    if kind_match:
+        raw_kind = kind_match.group(1)
+        info["kind"] = "annotation" if raw_kind == "@interface" else raw_kind
+        info["name"] = kind_match.group(2)
+
+    # extends / implements (single-line approximation)
+    ext_match = re.search(r'\bextends\s+([\w,\s<>]+?)(?=\s+implements|\s*\{)', source)
+    if ext_match:
+        info["extends"] = [t.strip().split("<")[0]
+                           for t in ext_match.group(1).split(",") if t.strip()]
+
+    impl_match = re.search(r'\bimplements\s+([\w,\s<>]+?)(?=\s*\{)', source)
+    if impl_match:
+        info["implements"] = [t.strip().split("<")[0]
+                              for t in impl_match.group(1).split(",") if t.strip()]
+
+    # Internal type refs — all CamelCase words used in the body
+    body_types = set(re.findall(r'\b([A-Z][A-Za-z0-9]+)\b', source))
+    info["internal_refs"] = sorted(body_types - {info["name"]})
+
+    return info
+
+
+def fqn(info):
+    if info["package"]:
+        return f"{info['package']}.{info['name']}"
+    return info["name"]
+
+
+def short_import(imp):
+    """Return the simple class name from a fully-qualified import."""
+    return imp.rstrip(".*").split(".")[-1]
+
+
+def build_dependency_map(parsed_files):
+    """
+    For each class, resolve which other *project* classes it depends on
+    by matching imports + internal refs against known class names.
+    """
+    known = {info["name"]: fqn(info) for info in parsed_files if info["name"]}
+    deps = {}
+
+    for info in parsed_files:
+        name = info["name"]
+        if not name:
+            continue
+
+        # Imported simple names that map to project classes
+        imported_simple = {short_import(i) for i in info["imports"]}
+        dep_names = (imported_simple | set(info["extends"]) | set(info["implements"])
+                     | set(info["internal_refs"]))
+
+        resolved = sorted(
+            {known[d] for d in dep_names if d in known and d != name}
+        )
+        deps[fqn(info)] = {
+            "info": info,
+            "deps": resolved,
+        }
+
+    return deps
+
+
+def package_tree(parsed_files):
+    tree = defaultdict(list)
+    for info in parsed_files:
+        tree[info["package"] or "(default)"].append(info)
+    return tree
+
+
+# ── Markdown generation ───────────────────────────────────────────────────────
+
+def render_markdown(dep_map, pkg_tree, project_root):
+    lines = []
+    ts = datetime.now().strftime("%Y-%m-%d %H:%M")
+
+    lines += [
+        f"# PROJECT_MAP",
+        f"",
+        f"> Auto-generated by `generate_project_map.py` on {ts}  ",
+        f"> Source root: `{os.path.abspath(project_root)}`",
+        f"",
+        "---",
+        "",
+    ]
+
+    # ── Package structure ──────────────────────────────────────────────────
+    lines += ["## Package Structure", ""]
+    for pkg in sorted(pkg_tree):
+        lines.append(f"### `{pkg}`")
+        for info in sorted(pkg_tree[pkg], key=lambda x: x["name"]):
+            kind_icon = {
+                "class": "🟦", "interface": "🟩", "enum": "🟧",
+                "record": "🟪", "annotation": "🔶",
+            }.get(info["kind"], "⬜")
+            ext = ""
+            if info["extends"]:
+                ext += f" extends `{'`, `'.join(info['extends'])}`"
+            if info["implements"]:
+                ext += f" implements `{'`, `'.join(info['implements'])}`"
+            lines.append(f"- {kind_icon} **{info['name']}**{ext}")
+        lines.append("")
+
+    # ── Dependency map ─────────────────────────────────────────────────────
+    lines += ["---", "", "## Class Dependency Map", "",
+              "Format: `ClassName` → depends on project classes listed below.", ""]
+
+    for fq, entry in sorted(dep_map.items()):
+        info = entry["info"]
+        deps = entry["deps"]
+        lines.append(f"### `{info['name']}`")
+        lines.append(f"**FQN:** `{fq}`  ")
+        lines.append(f"**Kind:** {info['kind']}  ")
+        rel_path = os.path.relpath(info["filepath"], os.path.abspath(os.path.join(project_root, "..")))
+        lines.append(f"**File:** `{rel_path}`  ")
+        if info["extends"]:
+            lines.append(f"**Extends:** `{'`, `'.join(info['extends'])}`  ")
+        if info["implements"]:
+            lines.append(f"**Implements:** `{'`, `'.join(info['implements'])}`  ")
+        if deps:
+            lines.append(f"**Depends on:**")
+            for d in deps:
+                lines.append(f"  - `{d}`")
+        else:
+            lines.append("**Depends on:** *(no internal project dependencies)*")
+        lines.append("")
+
+    # ── Copilot instructions snippet ───────────────────────────────────────
+    lines += [
+        "---",
+        "",
+        "## Copilot / AI Agent Instructions",
+        "",
+        "Add the following to `.github/copilot-instructions.md` in your repository:",
+        "",
+        "```markdown",
+        "## Project Map",
+        "Before answering any question about this codebase, read `PROJECT_MAP.md`",
+        "located at the project root. It contains:",
+        "- Full package structure with class kinds",
+        "- Class-level dependency graph (which class uses which)",
+        "- Fully-qualified names for every class",
+        "",
+        "Use this map to answer questions about dependencies without scanning",
+        "source files unless you need implementation details.",
+        "```",
+        "",
+    ]
+
+    return "\n".join(lines)
+
+
+# ── Main ──────────────────────────────────────────────────────────────────────
+
+def main():
+    project_root = sys.argv[1] if len(sys.argv) > 1 else "."
+    project_root = os.path.abspath(project_root)
+
+    if not os.path.isdir(project_root):
+        print(f"ERROR: '{project_root}' is not a directory.")
+        sys.exit(1)
+
+    print(f"📂 Project root : {project_root}")
+
+    src_root = find_src_root(project_root)
+    print(f"☕ Java source  : {src_root}")
+
+    java_files = collect_java_files(src_root)
+    print(f"🔍 Found {len(java_files)} Java file(s) — parsing...")
+
+    parsed = [parse_java_file(f) for f in java_files]
+    parsed = [p for p in parsed if p["name"]]   # skip unparseable
+
+    dep_map = build_dependency_map(parsed)
+    pkg_tree = package_tree(parsed)
+
+    md = render_markdown(dep_map, pkg_tree, project_root)
+
+    output_path = os.path.join(project_root, OUTPUT_FILE)
+    with open(output_path, "w", encoding="utf-8") as fh:
+        fh.write(md)
+
+    print(f"✅ Written → {output_path}")
+    print(f"   Classes  : {len(dep_map)}")
+    print(f"   Packages : {len(pkg_tree)}")
+
+
+if __name__ == "__main__":
+    main()
