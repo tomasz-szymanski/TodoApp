@@ -2,7 +2,8 @@
   "permissions": {
     "allow": [
       "Bash(gh pr *)",
-      "Bash(./gradlew test:*)"
+      "Bash(./gradlew test:*)",
+      "Bash(find . -maxdepth 3 -not -path '*/\\\\.git*' -not -path '*/node_modules*' -not -path '*/build*' -not -path '*/.gradle*')"
     ]
   }
 }
