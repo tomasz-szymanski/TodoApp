@@ -1,0 +1,216 @@
+<!doctype html>
+<html lang="en" class="dark">
+
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>All Tasks • TodoApp</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap"
+    rel="stylesheet">
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: { sans: ['Inter', 'sans-serif'] },
+          keyframes: {
+            slideDown: {
+              '0%': { opacity: '0', transform: 'translateY(-10px)' },
+              '100%': { opacity: '1', transform: 'translateY(0)' }
+            }
+          },
+          animation: {
+            slideDown: 'slideDown 0.3s ease-out forwards'
+          }
+        }
+      }
+    }
+  </script>
+  <style type="text/tailwindcss">
+    @layer utilities {
+      .glass-card {
+        @apply bg-white/75 dark:bg-slate-900/70 backdrop-blur-xl border border-slate-200/50 dark:border-slate-800/80 shadow-2xl;
+      }
+      .input-field {
+        @apply w-full bg-slate-50 dark:bg-slate-950/50 border border-slate-300 dark:border-slate-800 rounded-xl px-4 py-3 text-slate-900 dark:text-gray-100 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-cyan-500/50 focus:border-cyan-500 transition-all font-medium;
+      }
+      .btn-primary {
+        @apply bg-gradient-to-r from-cyan-500 to-blue-500 hover:from-cyan-400 hover:to-blue-400 text-white font-bold py-3 px-6 rounded-xl shadow-lg shadow-cyan-500/30 hover:shadow-cyan-500/50 transition-all active:scale-[0.98] disabled:opacity-50 disabled:cursor-not-allowed;
+      }
+      .btn-ghost {
+        @apply border border-slate-200 dark:border-slate-700/50 hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-300 font-semibold py-2 px-4 rounded-lg transition-all active:scale-[0.98];
+      }
+      .status {
+        @apply inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold uppercase tracking-wider border;
+      }
+      .status.OPEN { @apply bg-cyan-50 dark:bg-cyan-500/10 text-cyan-700 dark:text-cyan-400 border-cyan-200 dark:border-cyan-500/30; }
+      .status.IN_PROGRESS { @apply bg-amber-50 dark:bg-amber-500/10 text-amber-700 dark:text-amber-400 border-amber-200 dark:border-amber-500/30; }
+      .status.CLOSED { @apply bg-emerald-50 dark:bg-emerald-500/10 text-emerald-700 dark:text-emerald-400 border-emerald-200 dark:border-emerald-500/30; }
+    }
+  </style>
+</head>
+
+<body
+  class="antialiased min-h-screen bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-slate-100 transition-colors duration-300 relative flex items-center justify-center p-4 sm:p-8">
+
+  <!-- Aesthetic glow bursts behind the card -->
+  <div
+    class="fixed top-[-10%] left-[-10%] w-[500px] h-[500px] rounded-full bg-cyan-400/20 blur-[100px] mix-blend-screen pointer-events-none z-0">
+  </div>
+  <div
+    class="fixed bottom-[-10%] right-[-10%] w-[500px] h-[500px] rounded-full bg-blue-500/20 blur-[100px] mix-blend-screen pointer-events-none z-0">
+  </div>
+
+  <!-- Main Card Container -->
+  <div class="glass-card w-full max-w-[1400px] rounded-3xl overflow-hidden relative z-10 flex flex-col">
+    <!-- Header Area -->
+    <header
+      class="p-6 sm:p-10 pb-6 flex flex-col sm:flex-row gap-6 justify-between items-start sm:items-center border-b border-slate-200 dark:border-slate-800">
+      <div>
+        <h1
+          class="text-3xl sm:text-4xl font-extrabold tracking-tight bg-clip-text text-transparent bg-gradient-to-r from-cyan-600 to-blue-600 dark:from-cyan-400 dark:to-blue-400 mb-2">
+          My To-Do List</h1>
+        <p class="text-slate-500 dark:text-slate-400 font-medium">Manage your daily tasks efficiently.</p>
+      </div>
+
+      <!-- Controls -->
+      <div
+        class="flex items-center gap-4 bg-slate-100 dark:bg-slate-900/50 p-2 border border-slate-200 dark:border-slate-800 rounded-2xl shadow-inner">
+        <button id="addToggle" class="btn-primary py-2 px-5 text-sm !rounded-xl" title="Create a new task">
+          <svg class="w-5 h-5 inline-block -mt-1 mr-1" fill="none" viewBox="0 0 24 24" stroke="currentColor"
+            stroke-width="2.5">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M12 4.5v15m7.5-7.5h-15" />
+          </svg> Add Task
+        </button>
+
+        <button id="themeToggle" type="button"
+          class="p-2.5 rounded-xl hover:bg-slate-200 dark:hover:bg-slate-800 text-slate-500 dark:text-slate-400 transition-colors"
+          title="Toggle Theme">
+          <svg id="icon-moon" class="w-5 h-5 hidden dark:block" fill="currentColor" viewBox="0 0 24 24">
+            <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"></path>
+          </svg>
+          <svg id="icon-sun" class="w-5 h-5 block dark:hidden" fill="none" stroke="currentColor" stroke-width="2"
+            viewBox="0 0 24 24">
+            <circle cx="12" cy="12" r="5"></circle>
+            <path
+              d="M12 1v2M12 21v2M4.22 4.22l1.42 1.42M18.36 18.36l1.42 1.42M1 12h2M21 12h2M4.22 19.78l1.42-1.42M18.36 5.64l1.42-1.42">
+            </path>
+          </svg>
+        </button>
+
+        <button id="refreshBtn" type="button"
+          class="p-2.5 rounded-xl hover:bg-slate-200 dark:hover:bg-slate-800 text-slate-500 dark:text-slate-400 transition-colors"
+          title="Reload List">
+          <svg class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+            <path stroke-linecap="round" stroke-linejoin="round"
+              d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15">
+            </path>
+          </svg>
+        </button>
+      </div>
+    </header>
+
+    <!-- Inline Add Form -->
+    <div id="addFormWrap"
+      class="hidden border-b border-slate-200 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-900/30 p-6 sm:p-10 transition-all">
+      <form id="inlineAddForm" class="grid grid-cols-1 md:grid-cols-12 gap-6 max-w-4xl mx-auto">
+        <div class="md:col-span-8 space-y-5">
+          <div>
+            <label for="inlineName" class="block text-sm font-semibold text-slate-600 dark:text-slate-300 mb-2">Task
+              Name <span class="text-red-500">*</span></label>
+            <input id="inlineName" name="name" type="text" class="input-field shadow-sm"
+              placeholder="e.g., Finalize Q3 Report..." required maxlength="120" />
+          </div>
+          <div>
+            <label for="inlineDescription"
+              class="block text-sm font-semibold text-slate-600 dark:text-slate-300 mb-2">Description</label>
+            <textarea id="inlineDescription" name="description" class="input-field shadow-sm min-h-[100px]"
+              placeholder="Add context, links, or notes..."></textarea>
+          </div>
+        </div>
+        <div class="md:col-span-4 space-y-5 flex flex-col justify-between">
+          <div>
+            <label for="inlineDeadline"
+              class="block text-sm font-semibold text-slate-600 dark:text-slate-300 mb-2">Deadline</label>
+            <input id="inlineDeadline" name="deadline" type="datetime-local" class="input-field shadow-sm" />
+          </div>
+          <div class="flex flex-col gap-3 pt-6">
+            <button type="submit" class="btn-primary w-full shadow-md">Add Task</button>
+            <button type="button" id="inlineCancel" class="btn-ghost w-full">Cancel</button>
+          </div>
+        </div>
+        <div class="md:col-span-12">
+          <p id="inlineMsg" class="hidden text-sm font-semibold px-4 py-3 rounded-lg border"></p>
+        </div>
+      </form>
+    </div>
+
+    <!-- Content Area -->
+    <div id="content" class="p-0 sm:p-6 flex-1">
+      <div id="loading" class="text-center py-20 text-slate-500 dark:text-slate-400 font-medium">
+        <svg class="animate-spin h-8 w-8 mx-auto mb-4 text-cyan-500" xmlns="http://www.w3.org/2000/svg" fill="none"
+          viewBox="0 0 24 24">
+          <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
+          <path class="opacity-75" fill="currentColor"
+            d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z">
+          </path>
+        </svg>
+        Loading your tasks...
+      </div>
+
+      <div id="error"
+        class="hidden m-6 p-4 rounded-xl bg-red-50 dark:bg-red-500/10 text-red-600 dark:text-red-400 border border-red-200 dark:border-red-500/30 font-medium">
+      </div>
+
+      <div id="tableWrap"
+        class="hidden overflow-x-auto rounded-2xl border border-slate-200 dark:border-slate-800 bg-white/50 dark:bg-slate-900/50 shadow-sm mx-4 sm:mx-0 mb-4">
+        <table class="w-full text-left border-collapse">
+          <thead>
+            <tr
+              class="bg-slate-100/80 dark:bg-slate-800/80 text-slate-500 dark:text-slate-400 text-[11px] font-bold tracking-widest uppercase">
+              <th class="p-4 border-b border-slate-200 dark:border-slate-800 w-32 whitespace-nowrap">Date created</th>
+              <th class="p-4 border-b border-slate-200 dark:border-slate-800 w-40 whitespace-nowrap">Deadline</th>
+              <th class="p-4 border-b border-slate-200 dark:border-slate-800 min-w-[200px]">Name</th>
+              <th class="p-4 border-b border-slate-200 dark:border-slate-800 w-full hidden md:table-cell">Description
+              </th>
+              <th class="p-4 border-b border-slate-200 dark:border-slate-800 w-32 text-center whitespace-nowrap">Status</th>
+              <th class="p-4 border-b border-slate-200 dark:border-slate-800 w-32 text-center whitespace-nowrap">Actions</th>
+            </tr>
+          </thead>
+          <tbody id="tbody" class="divide-y divide-slate-200 dark:divide-slate-800 text-sm font-medium">
+            <!-- Dynamic Injection -->
+          </tbody>
+        </table>
+      </div>
+
+      <div id="emptyState" class="hidden text-center py-24 px-4">
+        <div
+          class="inline-flex items-center justify-center w-20 h-20 rounded-full bg-slate-100 dark:bg-slate-800 mb-6 border border-slate-200 dark:border-slate-700 shadow-sm">
+          <svg class="w-10 h-10 text-cyan-500" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="1.5">
+            <path stroke-linecap="round" stroke-linejoin="round"
+              d="M9 12h3.75M9 15h3.75M9 18h3.75m3 .75H18a2.25 2.25 0 002.25-2.25V6.108c0-1.135-.845-2.098-1.976-2.192a48.424 48.424 0 00-1.123-.08m-5.801 0c-.065.21-.1.433-.1.664 0 .414.336.75.75.75h4.5a.75.75 0 00.75-.75 2.25 2.25 0 00-.1-.664m-5.8 0A2.251 2.251 0 0113.5 2.25H15c1.012 0 1.867.668 2.15 1.586m-5.8 0c-.376.023-.75.05-1.124.08C9.095 4.01 8.25 4.973 8.25 6.108V8.25m0 0H4.875c-.621 0-1.125.504-1.125 1.125v11.25c0 .621.504 1.125 1.125 1.125h9.75c.621 0 1.125-.504 1.125-1.125V9.375c0-.621-.504-1.125-1.125-1.125H8.25zM6.75 12h.008v.008H6.75V12zm0 3h.008v.008H6.75V15zm0 3h.008v.008H6.75V18z">
+            </path>
+          </svg>
+        </div>
+        <h3 class="text-xl font-bold text-slate-800 dark:text-slate-200 mb-2">No tasks available</h3>
+        <p class="text-slate-500 max-w-sm mx-auto">Get started by adding a new task. Your items will be securely stored
+          in your local H2 database.</p>
+      </div>
+    </div>
+
+    <!-- Footer -->
+    <footer
+      class="p-6 text-center text-xs font-semibold text-slate-500 dark:text-slate-400 bg-slate-100/50 dark:bg-slate-900/30 border-t border-slate-200 dark:border-slate-800">
+      Build with 🩵 on <code
+        class="bg-slate-200 dark:bg-slate-800 px-1.5 py-0.5 rounded text-cyan-600 dark:text-cyan-400">/todo</code> |
+      Console: <a href="/h2-console" class="text-cyan-500 hover:text-cyan-400 underline">/h2-console</a>
+    </footer>
+  </div>
+
+  <script type="module" src="/src/main.ts"></script>
+</body>
+
+</html>
