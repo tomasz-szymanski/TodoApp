@@ -11,7 +11,7 @@ public class TaskConverter {
                 entity.getDeadline(),
                 entity.getName(),
                 entity.getDescription(),
-                entity.getTaskStatus()
+                entity.getStatus()
         );
     }
 
@@ -22,7 +22,7 @@ public class TaskConverter {
         entity.setDeadline(task.deadline());
         entity.setName(task.name());
         entity.setDescription(task.description());
-        entity.setTaskStatus(task.taskStatus());
+        entity.setStatus(task.taskStatus());
         return entity;
     }
 }

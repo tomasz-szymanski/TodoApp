@@ -37,7 +37,7 @@ class TaskServiceTest {
         taskEntity.setId(1L);
         taskEntity.setName("Test Task");
         taskEntity.setDate(LocalDate.now());
-        taskEntity.setTaskStatus(TaskStatus.OPEN);
+        taskEntity.setStatus(TaskStatus.OPEN);
 
         task = TaskConverter.toModel(taskEntity);
     }

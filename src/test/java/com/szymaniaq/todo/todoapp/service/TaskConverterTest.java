@@ -22,7 +22,7 @@ class TaskConverterTest {
         entity.setDeadline(LocalDateTime.now().plusDays(1));
         entity.setName("Test Task");
         entity.setDescription("Test Description");
-        entity.setTaskStatus(TaskStatus.OPEN);
+        entity.setStatus(TaskStatus.OPEN);
 
         // When
         Task model = TaskConverter.toModel(entity);
@@ -34,7 +34,7 @@ class TaskConverterTest {
         assertEquals(entity.getDeadline(), model.deadline());
         assertEquals(entity.getName(), model.name());
         assertEquals(entity.getDescription(), model.description());
-        assertEquals(entity.getTaskStatus(), model.taskStatus());
+        assertEquals(entity.getStatus(), model.taskStatus());
     }
 
     @Test
@@ -59,6 +59,6 @@ class TaskConverterTest {
         assertEquals(model.deadline(), entity.getDeadline());
         assertEquals(model.name(), entity.getName());
         assertEquals(model.description(), entity.getDescription());
-        assertEquals(model.taskStatus(), entity.getTaskStatus());
+        assertEquals(model.taskStatus(), entity.getStatus());
     }
 }

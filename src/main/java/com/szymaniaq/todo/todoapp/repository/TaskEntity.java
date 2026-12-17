@@ -23,7 +23,6 @@ public class TaskEntity {
     private String description;
 
     @Enumerated(EnumType.STRING)
-    @Column(name = "status")
-    private TaskStatus taskStatus;
+    private TaskStatus status;
 
 }

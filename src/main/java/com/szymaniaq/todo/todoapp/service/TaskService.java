@@ -30,7 +30,7 @@ public class TaskService {
     public Task updateStatus(Long id, TaskStatus status) {
         return taskRepository.findById(id)
                 .map(entity -> {
-                    entity.setTaskStatus(status);
+                    entity.setStatus(status);
                     return taskRepository.save(entity);
                 })
                 .map(TaskConverter::toModel)
