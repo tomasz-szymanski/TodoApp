@@ -1,7 +1,20 @@
 {
   "permissions": {
     "allow": [
-      "Bash(gh pr *)"
+      "Bash(gh pr *)",
+      "Bash(./gradlew test:*)",
+      "Bash(find . -maxdepth 3 -not -path '*/\\\\.git*' -not -path '*/node_modules*' -not -path '*/build*' -not -path '*/.gradle*')",
+      "Bash(docker --version)",
+      "Bash(hadolint --version)",
+      "Bash(docker info *)",
+      "Bash(docker run *)",
+      "Bash(time docker build -t todo-app:validate .)",
+      "Bash(echo \"EXIT:$?\")",
+      "Bash(curl -s -o /dev/null -w \"HTTP %{http_code}\\\\n\" http://localhost:18080/)",
+      "Bash(curl -s http://localhost:18080/todo -w \"\\\\nHTTP %{http_code}\\\\n\")",
+      "Bash(docker stop *)",
+      "Bash(docker rmi *)",
+      "Bash(chmod +x *)"
     ]
   }
 }

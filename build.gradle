@@ -2,6 +2,7 @@ plugins {
     id 'java'
     id 'org.springframework.boot' version '4.0.0'
     id 'io.spring.dependency-management' version '1.1.7'
+    id 'com.github.node-gradle.node' version '7.1.0'
 }
 
 group = 'com.szymaniaq.todo'
@@ -16,6 +17,27 @@ java {
 
 repositories {
     mavenCentral()
+}
+
+node {
+    download = true
+    version = '22.11.0'
+    nodeProjectDir = file('frontend')
+}
+
+tasks.register('npmBuild', com.github.gradle.node.npm.task.NpmTask) {
+    dependsOn tasks.npmInstall
+    npmCommand = ['run', 'build']
+    inputs.dir('frontend/src')
+    inputs.file('frontend/package.json')
+    inputs.file('frontend/tsconfig.json')
+    inputs.file('frontend/vite.config.ts')
+    inputs.file('frontend/tasks.html')
+    outputs.dir('src/main/resources/static')
+}
+
+tasks.named('processResources') {
+    dependsOn tasks.npmBuild
 }
 
 dependencies {

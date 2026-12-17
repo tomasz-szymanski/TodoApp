@@ -18,6 +18,7 @@ RUN ./gradlew --version && ./gradlew dependencies --no-daemon -q || true
 
 # Now copy the source code
 COPY src src
+COPY frontend frontend
 
 # Build the Spring Boot fat jar (skip tests for faster local image build; remove -x test to run tests)
 RUN ./gradlew bootJar -x test --no-daemon

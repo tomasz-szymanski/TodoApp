@@ -36,3 +36,8 @@ out/
 ### VS Code ###
 .vscode/
 /gradle/
+
+### Frontend (built by Vite via the node-gradle Gradle task; see build.gradle) ###
+frontend/node_modules/
+frontend/.vite/
+src/main/resources/static/*
